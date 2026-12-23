@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated AniVault user profile and playback preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (PII, owner/admin only)." },
+        "photoUrl": { "type": "string", "description": "Optional HTTPS avatar URL." },
+        "preferredAudio": { "type": "string", "enum": ["sub", "dub"] },
+        "preferredSubtitleLang": { "type": "string", "description": "Preferred subtitle language label." },
+        "preferredQuality": { "type": "string", "description": "Auto, 1080p, 720p, 480p, 360p." },
+        "notificationsEnabled": { "type": "boolean" },
+        "autoPlayNext": { "type": "boolean" },
+        "skipIntroEnabled": { "type": "boolean" },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "preferredAudio", "preferredSubtitleLang", "preferredQuality", "notificationsEnabled", "autoPlayNext", "skipIntroEnabled", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "An anime saved in a user's personal watchlist.",
+      "type": "object",
+      "properties": {
+        "malId": { "type": "integer" },
+        "anilistId": { "type": "integer" },
+        "title": { "type": "string" },
+        "coverImage": { "type": "string" },
+        "bannerImage": { "type": "string" },
+        "score": { "type": "number" },
+        "episodesCount": { "type": "integer" },
+        "format": { "type": "string" },
+        "listStatus": { "type": "string", "enum": ["WATCHING", "PLAN_TO_WATCH", "COMPLETED", "ON_HOLD", "DROPPED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["malId", "title", "coverImage", "listStatus", "createdAt", "updatedAt"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Episode watch progress powering Watch History and Continue Watching.",
+      "type": "object",
+      "properties": {
+        "malId": { "type": "integer" },
+        "anilistId": { "type": "integer" },
+        "animeTitle": { "type": "string" },
+        "coverImage": { "type": "string" },
+        "bannerImage": { "type": "string" },
+        "episodeNumber": { "type": "integer" },
+        "episodeTitle": { "type": "string" },
+        "audioType": { "type": "string", "enum": ["sub", "dub"] },
+        "subtitleLang": { "type": "string" },
+        "positionMs": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "progressPercent": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["malId", "animeTitle", "coverImage", "episodeNumber", "audioType", "positionMs", "durationMs", "progressPercent", "completed", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notification entry for a user.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["EPISODE", "ANNOUNCEMENT", "SYSTEM"] },
+        "malId": { "type": "integer" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "readFlag", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Grants admin privileges to a specific Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "AdConfig": {
+      "title": "AdConfig",
+      "description": "Remote advertisement configuration for banners and popups.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "adType": { "type": "string", "enum": ["BANNER", "POPUP"] },
+        "placement": { "type": "string", "enum": ["HOME_TOP", "HOME_FEED", "SEARCH", "DETAIL", "PLAYER_BELOW", "APP_LAUNCH"] },
+        "imageUrl": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "ctaLabel": { "type": "string" },
+        "description": { "type": "string" },
+        "active": { "type": "boolean" },
+        "priority": { "type": "integer" },
+        "impressionCount": { "type": "integer" },
+        "clickCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "adType", "placement", "imageUrl", "targetUrl", "ctaLabel", "active", "priority", "impressionCount", "clickCount", "createdAt", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global remote configuration for AniVault controlled by Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "adsEnabled": { "type": "boolean" },
+        "bannerAdsEnabled": { "type": "boolean" },
+        "popupAdsEnabled": { "type": "boolean" },
+        "popupCooldownMinutes": { "type": "integer" },
+        "downloadsEnabled": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string" },
+        "announcementText": { "type": "string" },
+        "announcementActive": { "type": "boolean" },
+        "apiBaseUrl": { "type": "string" },
+        "defaultAudioType": { "type": "string", "enum": ["sub", "dub"] },
+        "defaultSubtitleLang": { "type": "string" },
+        "minAppVersion": { "type": "string" },
+        "authorizedDownloadMalIds": { "type": "array", "description": "Bounded list of MAL IDs authorized for offline download." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adsEnabled", "bannerAdsEnabled", "popupAdsEnabled", "popupCooldownMinutes", "downloadsEnabled", "maintenanceMode", "maintenanceMessage", "announcementText", "announcementActive", "apiBaseUrl", "defaultAudioType", "defaultSubtitleLang", "minAppVersion", "authorizedDownloadMalIds", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin broadcast announcement displayed inside notifications.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "malId": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-isolated user profile and preferences."
+    },
+    "/users/{userId}/watchlist/{animeId}": {
+      "schema": { "$ref": "WatchlistItem" },
+      "description": "User's saved anime watchlist."
+    },
+    "/users/{userId}/history/{entryId}": {
+      "schema": { "$ref": "HistoryEntry" },
+      "description": "User's watch history and continue-watching playback progress."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "UserNotification" },
+      "description": "User's in-app notifications."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "AdminRecord" },
+      "description": "Verified administrator role records."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "AdConfig" },
+      "description": "Remote banner and popup advertisements managed via Admin Dashboard."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "AppSettings" },
+      "description": "Global app configuration document (/settings/app)."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "Announcement" },
+      "description": "Broadcast announcements published by admins."
+    }
+  }
+}

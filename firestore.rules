@@ -1,0 +1,356 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 1000 && url.matches('^https://.+');
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'tasmimkhanom567@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, ownerUid) {
+      return data.userId is string && data.userId == ownerUid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('photoUrl' in data) || isValidHttpsUrl(data.photoUrl)) &&
+        data.preferredAudio in ['sub', 'dub'] &&
+        data.preferredSubtitleLang is string && data.preferredSubtitleLang.size() >= 1 && data.preferredSubtitleLang.size() <= 60 &&
+        data.preferredQuality is string && data.preferredQuality.size() >= 1 && data.preferredQuality.size() <= 20 &&
+        data.notificationsEnabled is bool &&
+        data.autoPlayNext is bool &&
+        data.skipIntroEnabled is bool &&
+        data.accountStatus in ['active', 'suspended'] &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.malId is int && data.malId > 0 && data.malId <= 10000000 &&
+        (!('anilistId' in data) || (data.anilistId is int && data.anilistId >= 0)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        isValidHttpsUrl(data.coverImage) &&
+        (!('bannerImage' in data) || isValidHttpsUrl(data.bannerImage)) &&
+        (!('score' in data) || (data.score is number && data.score >= 0 && data.score <= 10)) &&
+        (!('episodesCount' in data) || (data.episodesCount is int && data.episodesCount >= 0 && data.episodesCount <= 10000)) &&
+        (!('format' in data) || (data.format is string && data.format.size() <= 40)) &&
+        data.listStatus in ['WATCHING', 'PLAN_TO_WATCH', 'COMPLETED', 'ON_HOLD', 'DROPPED'] &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.malId is int && data.malId > 0 && data.malId <= 10000000 &&
+        (!('anilistId' in data) || (data.anilistId is int && data.anilistId >= 0)) &&
+        data.animeTitle is string && data.animeTitle.size() >= 1 && data.animeTitle.size() <= 300 &&
+        isValidHttpsUrl(data.coverImage) &&
+        (!('bannerImage' in data) || isValidHttpsUrl(data.bannerImage)) &&
+        data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 10000 &&
+        (!('episodeTitle' in data) || (data.episodeTitle is string && data.episodeTitle.size() <= 300)) &&
+        data.audioType in ['sub', 'dub'] &&
+        (!('subtitleLang' in data) || (data.subtitleLang is string && data.subtitleLang.size() <= 60)) &&
+        data.positionMs is int && data.positionMs >= 0 && data.positionMs <= 86400000 &&
+        data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000 &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        data.completed is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidUserNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.category in ['EPISODE', 'ANNOUNCEMENT', 'SYSTEM'] &&
+        (!('malId' in data) || (data.malId is int && data.malId > 0)) &&
+        data.readFlag is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.uid is string && data.uid == adminUid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidAdConfig(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.adType in ['BANNER', 'POPUP'] &&
+        data.placement in ['HOME_TOP', 'HOME_FEED', 'SEARCH', 'DETAIL', 'PLAYER_BELOW', 'APP_LAUNCH'] &&
+        isValidHttpsUrl(data.imageUrl) &&
+        isValidHttpsUrl(data.targetUrl) &&
+        data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 40 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+        data.active is bool &&
+        data.priority is int && data.priority >= 0 && data.priority <= 1000 &&
+        data.impressionCount is int && data.impressionCount >= 0 &&
+        data.clickCount is int && data.clickCount >= 0 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAppSettings(data) {
+      return data.adsEnabled is bool &&
+        data.bannerAdsEnabled is bool &&
+        data.popupAdsEnabled is bool &&
+        data.popupCooldownMinutes is int && data.popupCooldownMinutes >= 0 && data.popupCooldownMinutes <= 1440 &&
+        data.downloadsEnabled is bool &&
+        data.maintenanceMode is bool &&
+        data.maintenanceMessage is string && data.maintenanceMessage.size() <= 500 &&
+        data.announcementText is string && data.announcementText.size() <= 500 &&
+        data.announcementActive is bool &&
+        isValidHttpsUrl(data.apiBaseUrl) &&
+        data.defaultAudioType in ['sub', 'dub'] &&
+        data.defaultSubtitleLang is string && data.defaultSubtitleLang.size() >= 1 && data.defaultSubtitleLang.size() <= 60 &&
+        data.minAppVersion is string && data.minAppVersion.size() >= 1 && data.minAppVersion.size() <= 20 &&
+        data.authorizedDownloadMalIds is list && data.authorizedDownloadMalIds.size() <= 200 &&
+        (data.authorizedDownloadMalIds.size() == 0 || data.authorizedDownloadMalIds[0] is int) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+        (!('targetUrl' in data) || isValidHttpsUrl(data.targetUrl)) &&
+        (!('malId' in data) || (data.malId is int && data.malId > 0)) &&
+        data.active is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    // Users collection (PII isolated to owner or verified Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'email', 'preferredAudio', 'preferredSubtitleLang',
+          'preferredQuality', 'notificationsEnabled', 'autoPlayNext', 'skipIntroEnabled',
+          'accountStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'photoUrl', 'preferredAudio', 'preferredSubtitleLang',
+          'preferredQuality', 'notificationsEnabled', 'autoPlayNext', 'skipIntroEnabled',
+          'accountStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().accountStatus == 'active';
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming(), existing().userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])) ||
+          (isOwner(userId) &&
+            incoming().accountStatus == existing().accountStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'preferredAudio', 'preferredSubtitleLang',
+              'preferredQuality', 'notificationsEnabled', 'autoPlayNext', 'skipIntroEnabled', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Watchlist subcollection
+      match /watchlist/{animeId} {
+        allow get: if isValidId(userId) && isValidId(animeId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(animeId) &&
+          isOwner(userId) &&
+          isValidWatchlistItem(incoming()) &&
+          incoming().keys().hasAll(['malId', 'title', 'coverImage', 'listStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'malId', 'anilistId', 'title', 'coverImage', 'bannerImage',
+            'score', 'episodesCount', 'format', 'listStatus', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isValidId(userId) && isValidId(animeId) &&
+          isOwner(userId) &&
+          isValidWatchlistItem(incoming()) &&
+          incoming().malId == existing().malId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'anilistId', 'title', 'coverImage', 'bannerImage',
+            'score', 'episodesCount', 'format', 'listStatus', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(animeId) && isOwner(userId);
+      }
+
+      // Watch history & Continue Watching subcollection
+      match /history/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(entryId) &&
+          isOwner(userId) &&
+          isValidHistoryEntry(incoming()) &&
+          incoming().keys().hasAll([
+            'malId', 'animeTitle', 'coverImage', 'episodeNumber', 'audioType',
+            'positionMs', 'durationMs', 'progressPercent', 'completed', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'malId', 'anilistId', 'animeTitle', 'coverImage', 'bannerImage',
+            'episodeNumber', 'episodeTitle', 'audioType', 'subtitleLang',
+            'positionMs', 'durationMs', 'progressPercent', 'completed', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isValidId(userId) && isValidId(entryId) &&
+          isOwner(userId) &&
+          isValidHistoryEntry(incoming()) &&
+          incoming().malId == existing().malId &&
+          incoming().episodeNumber == existing().episodeNumber &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'anilistId', 'animeTitle', 'coverImage', 'bannerImage',
+            'episodeTitle', 'audioType', 'subtitleLang',
+            'positionMs', 'durationMs', 'progressPercent', 'completed', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+
+      // User notifications subcollection
+      match /notifications/{notifId} {
+        allow get: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(notifId) &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserNotification(incoming()) &&
+          incoming().keys().hasAll(['title', 'body', 'category', 'readFlag', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['title', 'body', 'category', 'malId', 'readFlag', 'createdAt', 'updatedAt']);
+        allow update: if isValidId(userId) && isValidId(notifId) &&
+          isOwner(userId) &&
+          isValidUserNotification(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+      }
+    }
+
+    // Verified Admin records
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) && isAdmin() &&
+        isValidAdminRecord(incoming(), adminUid) &&
+        incoming().keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']);
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // Remote Advertisements
+    match /ads/{adId} {
+      allow get: if isValidId(adId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isValidId(adId) && isAdmin() &&
+        isValidAdConfig(incoming()) &&
+        incoming().keys().hasAll([
+          'title', 'adType', 'placement', 'imageUrl', 'targetUrl',
+          'ctaLabel', 'active', 'priority', 'impressionCount', 'clickCount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'title', 'adType', 'placement', 'imageUrl', 'targetUrl', 'ctaLabel',
+          'description', 'active', 'priority', 'impressionCount', 'clickCount', 'createdAt', 'updatedAt'
+        ]);
+      allow update: if isValidId(adId) && isSignedIn() &&
+        isValidAdConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'adType', 'placement', 'imageUrl', 'targetUrl', 'ctaLabel',
+            'description', 'active', 'priority', 'impressionCount', 'clickCount', 'updatedAt'
+          ])) ||
+          (existing().active == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['impressionCount', 'updatedAt']) &&
+            incoming().impressionCount == existing().impressionCount + 1) ||
+          (existing().active == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['clickCount', 'updatedAt']) &&
+            incoming().clickCount == existing().clickCount + 1)
+        );
+      allow delete: if isValidId(adId) && isAdmin();
+    }
+
+    // Remote App Settings (/settings/app)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'app' && isSignedIn();
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId == 'app' && isAdmin() &&
+        isValidAppSettings(incoming()) &&
+        incoming().keys().hasAll([
+          'adsEnabled', 'bannerAdsEnabled', 'popupAdsEnabled', 'popupCooldownMinutes',
+          'downloadsEnabled', 'maintenanceMode', 'maintenanceMessage', 'announcementText',
+          'announcementActive', 'apiBaseUrl', 'defaultAudioType', 'defaultSubtitleLang',
+          'minAppVersion', 'authorizedDownloadMalIds', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'adsEnabled', 'bannerAdsEnabled', 'popupAdsEnabled', 'popupCooldownMinutes',
+          'downloadsEnabled', 'maintenanceMode', 'maintenanceMessage', 'announcementText',
+          'announcementActive', 'apiBaseUrl', 'defaultAudioType', 'defaultSubtitleLang',
+          'minAppVersion', 'authorizedDownloadMalIds', 'createdAt', 'updatedAt'
+        ]);
+      allow update: if isValidId(settingId) && settingId == 'app' && isAdmin() &&
+        isValidAppSettings(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'adsEnabled', 'bannerAdsEnabled', 'popupAdsEnabled', 'popupCooldownMinutes',
+          'downloadsEnabled', 'maintenanceMode', 'maintenanceMessage', 'announcementText',
+          'announcementActive', 'apiBaseUrl', 'defaultAudioType', 'defaultSubtitleLang',
+          'minAppVersion', 'authorizedDownloadMalIds', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Broadcast Announcements
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().keys().hasAll(['title', 'message', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'message', 'targetUrl', 'malId', 'active', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'targetUrl', 'malId', 'active', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+  }
+}
