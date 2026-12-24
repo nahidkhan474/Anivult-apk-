@@ -27,6 +27,8 @@ import java.net.URLEncoder
  */
 class WaterfallStreamResolver(
     private val cache: StreamCacheManager,
+    private val primaryApiUrlProvider: () -> String = { ApiClient.VERCEL_HINDI_API_URL },
+    private val backupApiUrlProvider: () -> String = { ApiClient.PRIMARY_HINDI_API_URL },
     private val renimeBaseUrlProvider: () -> String
 ) {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -51,11 +53,13 @@ class WaterfallStreamResolver(
 
         // Resolve IMDb ID once (cached 24h) for both Priority 1 & Priority 2
         val imdbId = resolveImdbId(titles, isMovie)
+        val p1Base = ApiClient.sanitizeHttpsEndpoint(primaryApiUrlProvider(), ApiClient.VERCEL_HINDI_API_URL)
+        val p2Base = ApiClient.sanitizeHttpsEndpoint(backupApiUrlProvider(), ApiClient.PRIMARY_HINDI_API_URL)
 
-        // 1) Priority 1: Fast Vercel API (zero cold start, strict 6s timeout)
+        // 1) Priority 1: Admin-configured fast API (default Vercel, zero cold start, strict 6s timeout)
         if (imdbId != null) {
             val p1 = tryHindiDubApi(
-                baseUrl = ApiClient.VERCEL_HINDI_API_URL,
+                baseUrl = p1Base,
                 sourceTag = "p1",
                 imdbId = imdbId,
                 malId = malId,
@@ -68,9 +72,9 @@ class WaterfallStreamResolver(
                 return@withContext Result.success(p1)
             }
 
-            // 2) Priority 2: Render Hindi Dub API backup (strict 6s timeout)
+            // 2) Priority 2: Admin-configured backup Hindi Dub API (strict 6s timeout)
             val p2 = tryHindiDubApi(
-                baseUrl = ApiClient.PRIMARY_HINDI_API_URL,
+                baseUrl = p2Base,
                 sourceTag = "p2",
                 imdbId = imdbId,
                 malId = malId,

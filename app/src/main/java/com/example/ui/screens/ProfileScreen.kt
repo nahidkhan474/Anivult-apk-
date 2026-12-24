@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Notifications
@@ -96,6 +97,7 @@ fun ProfileScreen(
     onToggleSkipIntro: (Boolean) -> Unit,
     onOpenAdminConsole: () -> Unit,
     onAdminUnlockHint: (String) -> Unit,
+    onClearCache: () -> Unit,
     onOpenSignIn: () -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -380,6 +382,34 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Clear Stream & Image Cache
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClearCache)
+                    .testTag("profile_clear_cache_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = ArcViolet)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Clear Cache", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        Text(
+                            "Refresh streams & free temporary image cache",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

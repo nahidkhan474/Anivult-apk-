@@ -614,6 +614,15 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
         return try {
             requireUserId()
             val safeApiUrl = com.example.data.api.ApiClient.sanitizeBaseUrl(settings.apiBaseUrl).trimEnd('/')
+            val safePrimaryUrl = com.example.data.api.ApiClient.sanitizeHttpsEndpoint(
+                settings.primaryApiUrl,
+                com.example.data.api.ApiClient.VERCEL_HINDI_API_URL
+            )
+            val safeBackupUrl = com.example.data.api.ApiClient.sanitizeHttpsEndpoint(
+                settings.backupApiUrl,
+                com.example.data.api.ApiClient.PRIMARY_HINDI_API_URL
+            )
+            val safeUpdateUrl = settings.updateUrl.trim().takeIf { SafeUrl.isValidHttps(it) }.orEmpty().take(1000)
             val docRef = db.collection("settings").document("app")
             val existing = docRef.get().await()
             val common = mapOf(
@@ -627,9 +636,13 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
                 "announcementText" to settings.announcementText.trim().take(500),
                 "announcementActive" to settings.announcementActive,
                 "apiBaseUrl" to safeApiUrl.take(1000),
+                "primaryApiUrl" to safePrimaryUrl.take(1000),
+                "backupApiUrl" to safeBackupUrl.take(1000),
                 "defaultAudioType" to (if (settings.defaultAudioType == "dub") "dub" else "sub"),
                 "defaultSubtitleLang" to settings.defaultSubtitleLang.trim().ifBlank { "English" }.take(60),
-                "minAppVersion" to settings.minAppVersion.trim().ifBlank { "1.0.0" }.take(20),
+                "minAppVersion" to settings.minAppVersion.trim().ifBlank { "1.0" }.take(20),
+                "updateUrl" to safeUpdateUrl,
+                "updateMessage" to settings.updateMessage.trim().take(500),
                 "authorizedDownloadMalIds" to settings.authorizedDownloadMalIds.distinct().take(200),
                 "updatedAt" to FieldValue.serverTimestamp()
             )

@@ -527,6 +527,7 @@ private fun AniVaultShell(
                                 onToggleSkipIntro = { mainVm.updateUserPrefs(skipIntroEnabled = it) },
                                 onOpenAdminConsole = { navController.navigate("admin?tab=0") },
                                 onAdminUnlockHint = mainVm::showMessage,
+                                onClearCache = mainVm::clearAppCache,
                                 onOpenSignIn = onOpenSignIn,
                                 onSignOut = { AuthManager.signOut(credentialManager, scope) }
                             )
@@ -561,12 +562,20 @@ private fun AniVaultShell(
                             val downloadsForAnime = remember(downloads, malId) {
                                 downloads.filter { it.malId == malId }.associateBy { it.episodeNumber }
                             }
+                            val watchedForAnime = remember(history, malId) {
+                                history.filter { it.malId == malId.toLong() }
+                                    .associate { entry ->
+                                        val pct = if (entry.completed) 100 else entry.progressPercent.toInt().coerceIn(0, 100)
+                                        entry.episodeNumber.toInt() to pct
+                                    }
+                            }
 
                             AnimeDetailScreen(
                                 detailState = detailState,
                                 episodesState = episodesState,
                                 thumbnails = thumbs,
                                 downloadsByEpisode = downloadsForAnime,
+                                watchedEpisodes = watchedForAnime,
                                 inWatchlist = inList,
                                 lastWatchedEp = lastEp,
                                 preferredAudioMode = preferredAudioMode,
@@ -773,6 +782,8 @@ private fun AniVaultShell(
                                 onToggleAd = mainVm::toggleAdActive,
                                 onDeleteAd = mainVm::deleteAd,
                                 onSaveSettings = mainVm::saveAppSettings,
+                                onTestApis = mainVm::testAdminApis,
+                                onClearCache = mainVm::clearAppCache,
                                 onPublishAnnouncement = mainVm::publishAnnouncement,
                                 onToggleUserStatus = mainVm::toggleUserStatus,
                                 onShowToast = mainVm::showMessage

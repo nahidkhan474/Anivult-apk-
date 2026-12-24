@@ -27,14 +27,16 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
           SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses || true
-            "$SDKMANAGER" "platform-tools" || true
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platform-tools" > /dev/null 2>&1 || true
           fi
+          echo "Using SDK at: $SDK_DIR"
+          ls "$SDK_DIR/platforms" 2>/dev/null || true
 
       - name: Prepare debug keystore
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
+          if [ ! -s debug.keystore ]; then
+            if [ -s debug.keystore.base64 ]; then
               base64 --decode debug.keystore.base64 > debug.keystore
             else
               keytool -genkeypair -v \
@@ -46,12 +48,34 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+          ls -lh debug.keystore
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        env:
+          GRADLE_OPTS: "-Xmx2560m -Dfile.encoding=UTF-8"
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            --no-parallel \
+            --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            --warning-mode=summary \
+            2>&1 | tee gradle_build.log
+
+      - name: Show build failure summary
+        if: failure()
+        run: |
+          if [ -f gradle_build.log ]; then
+            echo "=== KEY ERRORS ==="
+            grep -nE "FAILURE:|What went wrong|^e: |ERROR:|OutOfMemoryError|Caused by:|Execution failed" gradle_build.log | head -n 60 || true
+            echo "=== LAST 80 LINES ==="
+            tail -n 80 gradle_build.log || true
+          fi
 
       - name: Upload AniVault APK Artifact
         uses: actions/upload-artifact@v4

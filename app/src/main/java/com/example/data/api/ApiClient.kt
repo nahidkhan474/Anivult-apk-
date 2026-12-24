@@ -46,6 +46,18 @@ object ApiClient {
         return if (clean.endsWith("/")) clean else "$clean/"
     }
 
+    /** Sanitizes an arbitrary HTTPS API endpoint URL (no trailing slash) with fallback. */
+    fun sanitizeHttpsEndpoint(raw: String?, fallback: String): String {
+        val clean = raw?.trim().orEmpty().trimEnd('/')
+        if (clean.isBlank() ||
+            !clean.startsWith("https://", ignoreCase = true) ||
+            DEPRECATED_HOSTS.any { clean.contains(it, ignoreCase = true) }
+        ) {
+            return fallback.trimEnd('/')
+        }
+        return clean
+    }
+
     // Strict 6-second timeout client for Priority 1 (Vercel) & Priority 2 (Render) Hindi Dub APIs, zero retries
     val primaryHindiClient: OkHttpClient by lazy {
         OkHttpClient.Builder()

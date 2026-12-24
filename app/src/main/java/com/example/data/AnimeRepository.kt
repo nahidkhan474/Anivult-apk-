@@ -91,10 +91,24 @@ class AnimeRepository(private val context: Context) {
         }
 
     @Volatile
+    var primaryApiUrl: String = ApiClient.VERCEL_HINDI_API_URL
+        set(value) {
+            field = ApiClient.sanitizeHttpsEndpoint(value, ApiClient.VERCEL_HINDI_API_URL)
+        }
+
+    @Volatile
+    var backupApiUrl: String = ApiClient.PRIMARY_HINDI_API_URL
+        set(value) {
+            field = ApiClient.sanitizeHttpsEndpoint(value, ApiClient.PRIMARY_HINDI_API_URL)
+        }
+
+    @Volatile
     var activeProvider: StreamSource = StreamSource.ANIMESALT
 
     private val waterfallResolver = WaterfallStreamResolver(
         cache = streamCache,
+        primaryApiUrlProvider = { primaryApiUrl },
+        backupApiUrlProvider = { backupApiUrl },
         renimeBaseUrlProvider = { apiBaseUrl }
     )
 
@@ -171,6 +185,36 @@ class AnimeRepository(private val context: Context) {
     suspend fun checkHealth(): Result<HealthResponse> = Result.success(
         HealthResponse(success = true, message = "Online")
     )
+
+    fun clearStreamCache() {
+        streamCache.clearAll()
+    }
+
+    /** Admin-only live latency & HTTP probe for Priority 1, Priority 2, and Priority 3 API URLs. */
+    suspend fun probeApiEndpoints(p1: String, p2: String, p3: String): String = withContext(Dispatchers.IO) {
+        val targets = listOf(
+            "P1" to ApiClient.sanitizeHttpsEndpoint(p1, ApiClient.VERCEL_HINDI_API_URL),
+            "P2" to ApiClient.sanitizeHttpsEndpoint(p2, ApiClient.PRIMARY_HINDI_API_URL),
+            "P3" to ApiClient.sanitizeBaseUrl(p3).trimEnd('/')
+        )
+        targets.joinToString("\n") { (label, url) ->
+            val start = System.currentTimeMillis()
+            val status = runCatching {
+                val req = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", ApiClient.BROWSER_USER_AGENT)
+                    .build()
+                ApiClient.primaryHindiClient.newCall(req).execute().use { resp ->
+                    val ms = System.currentTimeMillis() - start
+                    if (resp.code in 200..499) "OK (HTTP ${resp.code} · ${ms}ms)" else "HTTP ${resp.code} (${ms}ms)"
+                }
+            }.getOrElse { err ->
+                val ms = System.currentTimeMillis() - start
+                "TIMEOUT/ERR (${ms}ms · ${err.javaClass.simpleName})"
+            }
+            "$label: $status"
+        }
+    }
 
     private fun currentSeason(): Pair<String, Int> {
         val cal = Calendar.getInstance()

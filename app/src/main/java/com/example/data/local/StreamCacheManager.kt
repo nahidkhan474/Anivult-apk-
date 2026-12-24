@@ -58,6 +58,11 @@ class StreamCacheManager(context: Context) {
         prefs.edit().remove(key).apply()
     }
 
+    fun clearAll() {
+        memory.clear()
+        prefs.edit().clear().apply()
+    }
+
     fun pruneExpired() {
         val now = System.currentTimeMillis()
         val expiredMem = memory.entries.filter { it.value.expiresAtMs <= now }.map { it.key }

@@ -150,6 +150,14 @@ class MainViewModel(
         }
         viewModelScope.launch {
             appSettingsState.collect { settings ->
+                animeRepo.primaryApiUrl = ApiClient.sanitizeHttpsEndpoint(
+                    settings.primaryApiUrl,
+                    ApiClient.VERCEL_HINDI_API_URL
+                )
+                animeRepo.backupApiUrl = ApiClient.sanitizeHttpsEndpoint(
+                    settings.backupApiUrl,
+                    ApiClient.PRIMARY_HINDI_API_URL
+                )
                 animeRepo.apiBaseUrl = ApiClient.sanitizeBaseUrl(settings.apiBaseUrl)
                 maybeShowLaunchPopup(settings, activeAdsState.value)
             }
@@ -508,6 +516,26 @@ class MainViewModel(
             firestoreRepo.saveAppSettings(settings)
                 .onSuccess { onDone(true, "Settings published live!") }
                 .onFailure { onDone(false, it.localizedMessage ?: "Failed to save settings") }
+        }
+    }
+
+    fun testAdminApis(p1: String, p2: String, p3: String, onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            val report = animeRepo.probeApiEndpoints(p1, p2, p3)
+            onResult(report)
+        }
+    }
+
+    @OptIn(coil.annotation.ExperimentalCoilApi::class)
+    fun clearAppCache() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            animeRepo.clearStreamCache()
+            runCatching {
+                val loader = coil.Coil.imageLoader(appContext)
+                loader.memoryCache?.clear()
+                loader.diskCache?.clear()
+            }
+            _statusMessage.value = "Cache cleared! Streams & images refreshed."
         }
     }
 

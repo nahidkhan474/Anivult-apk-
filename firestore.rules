@@ -137,9 +137,13 @@ service cloud.firestore {
         data.announcementText is string && data.announcementText.size() <= 500 &&
         data.announcementActive is bool &&
         isValidHttpsUrl(data.apiBaseUrl) &&
+        (!('primaryApiUrl' in data) || isValidHttpsUrl(data.primaryApiUrl)) &&
+        (!('backupApiUrl' in data) || isValidHttpsUrl(data.backupApiUrl)) &&
         data.defaultAudioType in ['sub', 'dub'] &&
         data.defaultSubtitleLang is string && data.defaultSubtitleLang.size() >= 1 && data.defaultSubtitleLang.size() <= 60 &&
         data.minAppVersion is string && data.minAppVersion.size() >= 1 && data.minAppVersion.size() <= 20 &&
+        (!('updateUrl' in data) || data.updateUrl == '' || isValidHttpsUrl(data.updateUrl)) &&
+        (!('updateMessage' in data) || (data.updateMessage is string && data.updateMessage.size() <= 500)) &&
         data.authorizedDownloadMalIds is list && data.authorizedDownloadMalIds.size() <= 200 &&
         (data.authorizedDownloadMalIds.size() == 0 || data.authorizedDownloadMalIds[0] is int) &&
         isRecentTimestamp(data.createdAt) &&
@@ -323,8 +327,9 @@ service cloud.firestore {
         incoming().keys().hasOnly([
           'adsEnabled', 'bannerAdsEnabled', 'popupAdsEnabled', 'popupCooldownMinutes',
           'downloadsEnabled', 'maintenanceMode', 'maintenanceMessage', 'announcementText',
-          'announcementActive', 'apiBaseUrl', 'defaultAudioType', 'defaultSubtitleLang',
-          'minAppVersion', 'authorizedDownloadMalIds', 'createdAt', 'updatedAt'
+          'announcementActive', 'apiBaseUrl', 'primaryApiUrl', 'backupApiUrl',
+          'defaultAudioType', 'defaultSubtitleLang', 'minAppVersion', 'updateUrl',
+          'updateMessage', 'authorizedDownloadMalIds', 'createdAt', 'updatedAt'
         ]);
       allow update: if isValidId(settingId) && settingId == 'app' && isAdmin() &&
         isValidAppSettings(incoming()) &&
@@ -332,8 +337,9 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'adsEnabled', 'bannerAdsEnabled', 'popupAdsEnabled', 'popupCooldownMinutes',
           'downloadsEnabled', 'maintenanceMode', 'maintenanceMessage', 'announcementText',
-          'announcementActive', 'apiBaseUrl', 'defaultAudioType', 'defaultSubtitleLang',
-          'minAppVersion', 'authorizedDownloadMalIds', 'updatedAt'
+          'announcementActive', 'apiBaseUrl', 'primaryApiUrl', 'backupApiUrl',
+          'defaultAudioType', 'defaultSubtitleLang', 'minAppVersion', 'updateUrl',
+          'updateMessage', 'authorizedDownloadMalIds', 'updatedAt'
         ]);
       allow delete: if false;
     }

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +89,7 @@ fun AnimeDetailScreen(
     episodesState: UiState<List<EpisodeItem>>,
     thumbnails: Map<Int, String>,
     downloadsByEpisode: Map<Int, DownloadEntryEntity>,
+    watchedEpisodes: Map<Int, Int> = emptyMap(),
     inWatchlist: Boolean,
     lastWatchedEp: Int?,
     preferredAudioMode: AudioMode,
@@ -100,6 +104,7 @@ fun AnimeDetailScreen(
     onAdImpression: (String) -> Unit,
     onAdClick: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var expandSynopsis by remember { mutableStateOf(false) }
     var episodeQuery by remember { mutableStateOf("") }
     var sortDescending by remember { mutableStateOf(false) }
@@ -303,6 +308,26 @@ fun AnimeDetailScreen(
                                         imageVector = if (inWatchlist) Icons.Rounded.Check else Icons.Rounded.Add,
                                         contentDescription = if (inWatchlist) "In Watchlist" else "Add to Watchlist",
                                         tint = if (inWatchlist) CrimsonPrimary else Color.White
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val shareText = "Watch ${anime.displayTitle} in Hindi Dub on AniVault!"
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, shareText)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, "Share Anime"))
+                                    },
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .testTag("detail_share_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = "Share ${anime.displayTitle}",
+                                        tint = Color.White
                                     )
                                 }
                             }
@@ -509,6 +534,14 @@ fun AnimeDetailScreen(
                                                         color = CrimsonPrimary,
                                                         fontWeight = FontWeight.Bold
                                                     )
+                                                    val watchPct = watchedEpisodes[ep.number]
+                                                    if (watchPct != null && watchPct >= 90) {
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        Text("WATCHED", style = MaterialTheme.typography.labelSmall, color = EmeraldLive, fontWeight = FontWeight.Bold)
+                                                    } else if (watchPct != null && watchPct > 0) {
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        Text("${watchPct}%", style = MaterialTheme.typography.labelSmall, color = ArcViolet, fontWeight = FontWeight.Bold)
+                                                    }
                                                     if (isOfflineReady) {
                                                         Spacer(modifier = Modifier.width(6.dp))
                                                         Text("OFFLINE", style = MaterialTheme.typography.labelSmall, color = EmeraldLive, fontWeight = FontWeight.Bold)

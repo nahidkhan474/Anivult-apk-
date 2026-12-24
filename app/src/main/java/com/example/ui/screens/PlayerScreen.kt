@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.view.ViewGroup
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
@@ -398,6 +400,27 @@ fun PlayerScreen(
                         color = if (isOfflineMode) EmeraldLive else Color.White.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val shareLabel = if (isMovie) {
+                            "Watch $animeTitle in Hindi Dub on AniVault!"
+                        } else {
+                            "Watch $animeTitle · Season $currentSeason Episode $currentEpisode in Hindi Dub on AniVault!"
+                        }
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareLabel)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share Episode"))
+                    },
+                    modifier = Modifier.testTag("player_share_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Share episode",
+                        tint = Color.White
                     )
                 }
                 IconButton(

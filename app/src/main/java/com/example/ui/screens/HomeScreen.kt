@@ -29,10 +29,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,13 +49,17 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +67,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.BuildConfig
 import com.example.R
+import com.example.core.SafeUrl
 import com.example.core.UiState
 import kotlinx.coroutines.delay
 import com.example.data.CatalogSnapshot
@@ -145,6 +153,12 @@ fun HomeScreen(
         }
 
         is UiState.Success -> {
+            val context = LocalContext.current
+            var dismissedUpdate by remember(settings.minAppVersion, settings.updateUrl) { mutableStateOf(false) }
+            val hasAppUpdate = remember(settings.minAppVersion, settings.updateUrl) {
+                SafeUrl.isValidHttps(settings.updateUrl) &&
+                    isNewerVersion(settings.minAppVersion, BuildConfig.VERSION_NAME)
+            }
             val catalog = catalogState.data
             val watchlistIds = remember(watchlist) { watchlist.map { it.malId }.toSet() }
             val categories = remember { listOf("All", "Hindi Dubs", "Movies") }
@@ -301,6 +315,71 @@ fun HomeScreen(
                 // Spacer below spotlight carousel
                 item {
                     Spacer(modifier = Modifier.height(6.dp))
+                }
+
+                // Remote Admin Update Available Banner
+                if (hasAppUpdate && !dismissedUpdate) {
+                    item {
+                        Surface(
+                            color = EmeraldLive.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .border(1.dp, EmeraldLive.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .testTag("home_update_banner")
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SystemUpdate,
+                                            contentDescription = null,
+                                            tint = EmeraldLive,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "New Update v${settings.minAppVersion} Available",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    IconButton(onClick = { dismissedUpdate = true }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Dismiss update notice",
+                                            tint = Color.White.copy(alpha = 0.7f)
+                                        )
+                                    }
+                                }
+                                if (settings.updateMessage.isNotBlank()) {
+                                    Text(
+                                        text = settings.updateMessage,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.padding(bottom = 10.dp)
+                                    )
+                                }
+                                Button(
+                                    onClick = { SafeUrl.openExternalHttps(context, settings.updateUrl) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldLive),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("home_update_now_button")
+                                ) {
+                                    Text("Update Now", color = Color.Black, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // Remote Admin Announcement Bar
@@ -694,4 +773,19 @@ private fun HeroBannerSlide(
             }
         }
     }
+}
+
+private fun isNewerVersion(remote: String, local: String): Boolean {
+    val rParts = remote.trim().removePrefix("v").removePrefix("V")
+        .split(".").mapNotNull { it.trim().toIntOrNull() }
+    val lParts = local.trim().removePrefix("v").removePrefix("V")
+        .split(".").mapNotNull { it.trim().toIntOrNull() }
+    if (rParts.isEmpty() || lParts.isEmpty()) return false
+    val maxLen = maxOf(rParts.size, lParts.size)
+    for (i in 0 until maxLen) {
+        val r = rParts.getOrElse(i) { 0 }
+        val l = lParts.getOrElse(i) { 0 }
+        if (r != l) return r > l
+    }
+    return false
 }

@@ -29,15 +29,21 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -66,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.core.SafeUrl
+import com.example.data.api.ApiClient
 import com.example.data.api.HealthResponse
 import com.example.data.remote.AdConfig
 import com.example.data.remote.AppSettings
@@ -103,6 +110,8 @@ fun AdminDashboardScreen(
     onToggleAd: (String, Boolean) -> Unit,
     onDeleteAd: (String) -> Unit,
     onSaveSettings: (AppSettings, (Boolean, String) -> Unit) -> Unit,
+    onTestApis: (String, String, String, (String) -> Unit) -> Unit,
+    onClearCache: () -> Unit,
     onPublishAnnouncement: (String, String, String?, Int?, (Boolean, String) -> Unit) -> Unit,
     onToggleUserStatus: (String, Boolean) -> Unit,
     onShowToast: (String) -> Unit
@@ -225,7 +234,9 @@ fun AdminDashboardScreen(
                     settings = settings,
                     onSave = { updated ->
                         onSaveSettings(updated) { _, feedback -> onShowToast(feedback) }
-                    }
+                    },
+                    onTestApis = onTestApis,
+                    onClearCache = onClearCache
                 )
                 3 -> AdminUsersTab(
                     users = users,
@@ -426,7 +437,9 @@ private fun AdminAdsTab(
 @Composable
 private fun AdminSettingsTab(
     settings: AppSettings,
-    onSave: (AppSettings) -> Unit
+    onSave: (AppSettings) -> Unit,
+    onTestApis: (String, String, String, (String) -> Unit) -> Unit,
+    onClearCache: () -> Unit
 ) {
     var adsEnabled by remember(settings) { mutableStateOf(settings.adsEnabled) }
     var bannerEnabled by remember(settings) { mutableStateOf(settings.bannerAdsEnabled) }
@@ -438,8 +451,15 @@ private fun AdminSettingsTab(
     var maintenanceMsg by remember(settings) { mutableStateOf(settings.maintenanceMessage) }
     var announcementActive by remember(settings) { mutableStateOf(settings.announcementActive) }
     var announcementText by remember(settings) { mutableStateOf(settings.announcementText) }
-    var apiBaseUrl by remember(settings) { mutableStateOf(settings.apiBaseUrl) }
+    var primaryApiUrl by remember(settings) { mutableStateOf(settings.primaryApiUrl.ifBlank { ApiClient.VERCEL_HINDI_API_URL }) }
+    var backupApiUrl by remember(settings) { mutableStateOf(settings.backupApiUrl.ifBlank { ApiClient.PRIMARY_HINDI_API_URL }) }
+    var apiBaseUrl by remember(settings) { mutableStateOf(settings.apiBaseUrl.ifBlank { ApiClient.DEFAULT_BASE_URL.trimEnd('/') }) }
+    var minAppVersion by remember(settings) { mutableStateOf(settings.minAppVersion.ifBlank { "1.0" }) }
+    var updateUrl by remember(settings) { mutableStateOf(settings.updateUrl) }
+    var updateMessage by remember(settings) { mutableStateOf(settings.updateMessage) }
     var defaultAudio by remember(settings) { mutableStateOf(settings.defaultAudioType) }
+    var isTestingApis by remember { mutableStateOf(false) }
+    var apiTestReport by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -448,7 +468,159 @@ private fun AdminSettingsTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Remote Ad Controls", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        // Dynamic 3-Tier API Controls (Live Remote Control)
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("API Endpoints (Live Control)", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    TextButton(
+                        onClick = {
+                            primaryApiUrl = ApiClient.VERCEL_HINDI_API_URL
+                            backupApiUrl = ApiClient.PRIMARY_HINDI_API_URL
+                            apiBaseUrl = ApiClient.DEFAULT_BASE_URL.trimEnd('/')
+                            apiTestReport = null
+                        }
+                    ) {
+                        Icon(Icons.Rounded.RestartAlt, contentDescription = "Reset APIs", modifier = Modifier.size(16.dp), tint = ArcViolet)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Reset", color = ArcViolet)
+                    }
+                }
+                Text(
+                    "Changes apply instantly to all users without updating the APK. Hidden from regular users.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = primaryApiUrl,
+                    onValueChange = { primaryApiUrl = it },
+                    label = { Text("Priority 1 API URL (Fast HTTPS)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_primary_api_input")
+                )
+                OutlinedTextField(
+                    value = backupApiUrl,
+                    onValueChange = { backupApiUrl = it },
+                    label = { Text("Priority 2 Backup API URL (HTTPS)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_backup_api_input")
+                )
+                OutlinedTextField(
+                    value = apiBaseUrl,
+                    onValueChange = { apiBaseUrl = it },
+                    label = { Text("Priority 3 Fallback API URL (HTTPS)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_fallback_api_input")
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            isTestingApis = true
+                            apiTestReport = null
+                            onTestApis(primaryApiUrl, backupApiUrl, apiBaseUrl) { report ->
+                                apiTestReport = report
+                                isTestingApis = false
+                            }
+                        },
+                        enabled = !isTestingApis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("admin_test_apis_button")
+                    ) {
+                        if (isTestingApis) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = ArcViolet)
+                        } else {
+                            Icon(Icons.Rounded.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (isTestingApis) "Testing..." else "Test All APIs")
+                    }
+                    OutlinedButton(
+                        onClick = onClearCache,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("admin_clear_cache_button")
+                    ) {
+                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Clear Cache")
+                    }
+                }
+                if (apiTestReport != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = apiTestReport.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = EmeraldLive,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // App Update Control
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = AmberGold)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("App Update Control", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                }
+                OutlinedTextField(
+                    value = minAppVersion,
+                    onValueChange = { minAppVersion = it },
+                    label = { Text("Latest / Min Version (e.g. 1.1)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = updateUrl,
+                    onValueChange = { updateUrl = it },
+                    label = { Text("Update APK / Download URL (HTTPS)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = updateMessage,
+                    onValueChange = { updateMessage = it },
+                    label = { Text("What's New Message") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        Text("Remote Ad Controls", style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.padding(top = 4.dp))
         AdminSwitch("Enable All Ads", adsEnabled) { adsEnabled = it }
         AdminSwitch("Enable Banner Ads", bannerEnabled) { bannerEnabled = it }
         AdminSwitch("Enable Popup Ads", popupEnabled) { popupEnabled = it }
@@ -478,8 +650,7 @@ private fun AdminSettingsTab(
         AdminSwitch("Maintenance Mode", maintenanceMode) { maintenanceMode = it }
         OutlinedTextField(value = maintenanceMsg, onValueChange = { maintenanceMsg = it }, label = { Text("Maintenance Message") }, modifier = Modifier.fillMaxWidth())
 
-        Text("API & Defaults", style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.padding(top = 8.dp))
-        OutlinedTextField(value = apiBaseUrl, onValueChange = { apiBaseUrl = it }, label = { Text("API Base URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Text("Default Audio", style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = defaultAudio == "sub", onClick = { defaultAudio = "sub" }, label = { Text("Default SUB") })
             FilterChip(selected = defaultAudio == "dub", onClick = { defaultAudio = "dub" }, label = { Text("Default DUB") })
@@ -501,7 +672,12 @@ private fun AdminSettingsTab(
                         maintenanceMessage = maintenanceMsg,
                         announcementActive = announcementActive,
                         announcementText = announcementText,
-                        apiBaseUrl = apiBaseUrl,
+                        primaryApiUrl = primaryApiUrl.trim(),
+                        backupApiUrl = backupApiUrl.trim(),
+                        apiBaseUrl = apiBaseUrl.trim(),
+                        minAppVersion = minAppVersion.trim().ifBlank { "1.0" },
+                        updateUrl = updateUrl.trim(),
+                        updateMessage = updateMessage.trim(),
                         defaultAudioType = defaultAudio
                     )
                 )
